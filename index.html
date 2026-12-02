@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bảo Tàng Lịch Sử Việt Nam Ảo 3D | Vietnam History Virtual Museum</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a110b;
+      color: #f4efe6;
+      font-family: 'Be Vietnam Pro', 'Segoe UI', Tahoma, Arial, sans-serif;
+    }
+    .hidden { display: none !important; }
+    .loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      background: radial-gradient(circle at 50% 35%, #3a2216 0%, #160d09 75%);
+    }
+    .loading-emblem { width: 88px; height: 88px; color: #e3be6a; margin-bottom: 16px; }
+    .dong-son-spinner { width: 88px; height: 88px; display: block; }
+  </style>
+  <link rel="stylesheet" href="/src/styles/main.css" />
+</head>
+<body>
+  <!-- Màn hình tải bảo tàng -->
+  <div id="loading-screen" class="loading-screen">
+    <div class="loading-emblem">
+      <svg width="88" height="88" viewBox="0 0 120 120" class="dong-son-spinner" aria-hidden="true">
+        <circle cx="60" cy="60" r="54" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 4" />
+        <circle cx="60" cy="60" r="40" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <circle cx="60" cy="60" r="24" fill="none" stroke="currentColor" stroke-width="1.2" />
+        <polygon points="60,22 65,45 88,36 70,54 94,60 70,66 88,84 65,75 60,98 55,75 32,84 50,66 26,60 50,54 32,36 55,45" fill="currentColor" opacity="0.9" />
+      </svg>
+    </div>
+    <p class="loading-subtitle">VIETNAM HISTORY VIRTUAL MUSEUM</p>
+    <h1 class="loading-title">BẢO TÀNG LỊCH SỬ VIỆT NAM</h1>
+    <div class="loading-bar-wrap">
+      <div id="loading-bar" class="loading-bar"></div>
+    </div>
+    <p id="loading-status" class="loading-status">Đang khởi tạo không gian kiến trúc 3D...</p>
+    <p class="loading-tip">Mẹo: Các gian triển lãm nối thông nhau qua hành lang — nhấn [L] hoặc nhấp đúp vào không gian để khóa chuột (FPS) và di chuyển bằng WASD / Phím mũi tên.</p>
+  </div>
+
+  <!-- Khung render WebGL 3D -->
+  <div id="viewport-container" class="viewport-container">
+    <canvas id="museum-canvas"></canvas>
+    <div id="crosshair" class="crosshair hidden" aria-hidden="true">
+      <span class="crosshair-dot"></span>
+    </div>
+    <div id="interact-prompt" class="interact-prompt hidden">
+      <span id="interact-key" class="interact-key">E / Click</span>
+      <span id="interact-label" class="interact-label">Quan Sát Hiện Vật</span>
+    </div>
+  </div>
+
+  <!-- Giao diện sảnh chính khi mới vào: Chỉ 1 nút tham quan duy nhất -->
+  <div id="welcome-overlay" class="welcome-overlay hidden">
+    <div class="welcome-card">
+      <div class="welcome-badge">DI SẢN LỊCH SỬ DÂN TỘC 1945 – NAY</div>
+      <h1 class="welcome-heading">BẢO TÀNG LỊCH SỬ VIỆT NAM</h1>
+      <p class="welcome-desc">
+        Không gian trưng bày kiến trúc 3D mang đậm bản sắc Việt Nam — tái hiện sinh động chặng đường từ Cách mạng tháng Tám 1945, kháng chiến chống thực dân Pháp, chống Mỹ cứu nước đến sự nghiệp đấu tranh bảo vệ Tổ quốc từ sau 4/1975 đến nay.
+      </p>
+      <div class="welcome-actions single-action">
+        <button id="btn-start-tour" class="btn-museum btn-primary btn-hero-start">
+          <span class="btn-icon">◆</span> Bắt Đầu Tham Quan
+        </button>
+      </div>
+      <div class="welcome-footer">
+        <span class="welcome-controls-hint">Di chuyển: WASD / Mũi tên • Khóa chuột FPS: [L] • Xem hiện vật: Click / [E] • Mobile: Joystick ảo</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Thanh HUD tối giản phía trên -->
+  <header id="museum-hud-top" class="hud-top hidden">
+    <div class="hud-brand">
+      <button id="btn-home-logo" class="brand-btn" title="Về Sảnh Chính">
+        <span class="brand-emblem" aria-hidden="true">
+          <svg width="30" height="30" viewBox="0 0 40 40">
+            <circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <polygon points="20,6 23,15 32,12 25,19 34,20 25,21 32,28 23,25 20,34 17,25 8,28 15,21 6,20 15,19 8,12 17,15" fill="currentColor" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>BẢO TÀNG LỊCH SỬ VIỆT NAM</strong>
+          <small id="current-room-label">Sảnh Chính — Khởi Nguyên</small>
+        </span>
+      </button>
+    </div>
+
+    <div class="hud-actions">
+      <button id="btn-nav-menu" class="hud-btn" title="Menu Gian Trưng Bày">
+        <span>☰</span><span class="btn-label">Gian Phòng</span>
+      </button>
+      <button id="btn-pointer-lock" class="hud-btn" title="Khóa Chuột FPS (Phím L)">
+        <span>⌖</span><span id="pointer-lock-label" class="btn-label">Khóa Chuột [L]</span>
+      </button>
+      <button id="btn-map" class="hud-btn" title="Sơ Đồ Bảo Tàng (Phím M)">
+        <span>🗺</span><span class="btn-label">Sơ Đồ [M]</span>
+      </button>
+      <button id="btn-return-hall" class="hud-btn" title="Quay Lại Sảnh Chính (Phím H)">
+        <span>🏛</span><span class="btn-label">Sảnh Chính</span>
+      </button>
+      <button id="btn-audio" class="hud-btn" title="Bật/Tắt Âm Thanh Bảo Tàng">
+        <span id="audio-icon">🔇</span><span class="btn-label">Âm Thanh</span>
+      </button>
+      <button id="btn-quality" class="hud-btn" title="Chất Lượng Đồ Họa / Chế Độ 2D">
+        <span>⚙</span><span id="quality-label" class="btn-label">Đồ Họa</span>
+      </button>
+      <button id="btn-fullscreen" class="hud-btn" title="Toàn Màn Hình (Phím F)">
+        <span>⛶</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Menu điều hướng nhanh giữa các gian -->
+  <nav id="nav-drawer" class="nav-drawer hidden" aria-label="Điều hướng gian triển lãm">
+    <div class="nav-drawer-header">
+      <h2>Không Gian Trưng Bày</h2>
+      <button id="btn-close-nav" class="icon-close" aria-label="Đóng menu">✕</button>
+    </div>
+    <p class="nav-drawer-note">Bạn có thể tự do đi bộ xuyên qua hành lang giữa tất cả các gian, hoặc chọn đi nhanh tới khu vực bên dưới:</p>
+    <div id="nav-room-list" class="nav-room-list"></div>
+    <div class="nav-mode-switch">
+      <button id="btn-switch-guided" class="btn-museum btn-gold full-width">▶ Chuyển Sang Tham Quan Có Hướng Dẫn</button>
+      <button id="btn-switch-2d" class="btn-museum btn-outline full-width">◫ Mở Chế Độ 2D / 2.5D Dự Phòng</button>
+    </div>
+  </nav>
+
+  <!-- Bản đồ nhỏ góc dưới phải -->
+  <aside id="minimap-widget" class="minimap-widget hidden">
+    <div class="minimap-header">
+      <span>Sơ Đồ Vị Trí</span>
+      <button id="btn-expand-map" class="minimap-expand" title="Phóng To Sơ Đồ">⤢</button>
+    </div>
+    <canvas id="minimap-canvas" width="236" height="186"></canvas>
+    <div class="minimap-legend">
+      <span class="dot-player"></span> Vị Trí Hiện Tại • Đi Thông Các Gian
+    </div>
+  </aside>
+
+  <!-- Thanh tiến trình & gợi ý phím tắt -->
+  <footer id="hud-bottom" class="hud-bottom hidden">
+    <div class="progress-wrap">
+      <div class="progress-text">
+        <span>Tiến Trình Tham Quan</span>
+        <strong id="progress-counter">0 / 18 Hiện Vật • 1 / 5 Khu Vực</strong>
+      </div>
+      <div class="progress-track">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+    </div>
+    <div id="controls-pill" class="controls-pill">
+      <span>WASD / ↑↓←→: Di Chuyển</span>
+      <span>•</span>
+      <span>[L] / Click Đúp: Khóa Chuột FPS</span>
+      <span>•</span>
+      <span>[E] / Click: Xem Hiện Vật &amp; Bảng Sử</span>
+    </div>
+  </footer>
+
+  <!-- Thanh điều khiển Tham quan có hướng dẫn -->
+  <div id="guided-dock" class="guided-dock hidden">
+    <div class="guided-info">
+      <span class="guided-tag">THAM QUAN CÓ HƯỚNG DẪN</span>
+      <h3 id="guided-title">Sảnh Chính — Trống Đồng Đông Sơn</h3>
+      <p id="guided-subtitle">Điểm dừng 1 / 18</p>
+    </div>
+    <div class="guided-controls">
+      <button id="btn-guide-prev" class="guide-btn" title="Điểm Trước">⏮</button>
+      <button id="btn-guide-play" class="guide-btn guide-btn-main" title="Tạm Dừng / Tiếp Tục">⏸ Tạm Dừng</button>
+      <button id="btn-guide-next" class="guide-btn" title="Điểm Tiếp Theo">⏭</button>
+      <button id="btn-guide-voice" class="guide-btn" title="Đọc Thuyết Minh Tiếng Việt">🔊 Thuyết Minh</button>
+      <button id="btn-guide-detail" class="guide-btn" title="Mở Bảng Thông Tin Chi Tiết">📖 Xem Tư Liệu</button>
+      <button id="btn-guide-exit" class="guide-btn guide-btn-exit" title="Thoát Chế Độ Hướng Dẫn">✕ Thoát</button>
+    </div>
+  </div>
+
+  <!-- Bảng kiểm tra hiện vật 3D (xoay 360 độ + thông tin + ảnh tư liệu) -->
+  <section id="artifact-panel" class="artifact-panel hidden" aria-label="Thông tin hiện vật">
+    <div class="panel-header">
+      <div>
+        <span id="artifact-era" class="panel-era">GIAI ĐOẠN LỊCH SỬ</span>
+        <h2 id="artifact-title">Tên Hiện Vật</h2>
+      </div>
+      <button id="btn-close-artifact" class="icon-close" title="Đóng Và Quay Lại Triển Lãm (ESC)">✕</button>
+    </div>
+    <div class="artifact-360-bar">
+      <span>↻ Kéo chuột / vuốt lên mô hình 3D để xoay 360° • Cuộn để phóng to / thu nhỏ</span>
+      <button id="btn-toggle-spin" class="mini-pill active">Tự Xoay</button>
+    </div>
+    <div id="artifact-body" class="panel-body"></div>
+    <div class="panel-footer">
+      <button id="btn-open-room-lesson" class="btn-museum btn-gold">📜 Đọc Toàn Văn Bài Học Của Gian Này</button>
+      <button id="btn-back-exhibit" class="btn-museum btn-outline">Quay Lại Không Gian Triển Lãm</button>
+    </div>
+  </section>
+
+  <!-- Bảng đọc nội dung lịch sử nguyên văn + hình ảnh tư liệu -->
+  <section id="lesson-modal" class="lesson-modal hidden" aria-label="Tư liệu lịch sử nguyên văn">
+    <div class="lesson-modal-inner">
+      <div class="lesson-header">
+        <div>
+          <span id="lesson-room-tag" class="panel-era">GIAN TRƯNG BÀY</span>
+          <h2 id="lesson-title">Tiêu Đề Bài Học</h2>
+        </div>
+        <button id="btn-close-lesson" class="icon-close" aria-label="Đóng bảng tư liệu">✕</button>
+      </div>
+      <div id="lesson-tabs" class="lesson-tabs"></div>
+      <div id="lesson-content" class="lesson-content"></div>
+    </div>
+  </section>
+
+  <!-- Modal sơ đồ tổng thể bảo tàng -->
+  <section id="map-modal" class="map-modal hidden" aria-label="Sơ đồ tổng thể bảo tàng">
+    <div class="map-modal-inner">
+      <div class="lesson-header">
+        <div>
+          <span class="panel-era">KIẾN TRÚC TỔNG THỂ</span>
+          <h2>Sơ Đồ Bảo Tàng Lịch Sử Việt Nam</h2>
+        </div>
+        <button id="btn-close-map" class="icon-close" aria-label="Đóng sơ đồ">✕</button>
+      </div>
+      <p class="map-modal-desc">Tất cả 5 không gian đều được kết nối liên thông bằng hành lang đi bộ 3D. Nhấn vào bất kỳ gian phòng hoặc điểm trưng bày nào trên sơ đồ để dịch chuyển đến tham quan ngay.</p>
+      <div class="map-interactive-wrap">
+        <canvas id="big-map-canvas" width="840" height="540"></canvas>
+        <div id="map-room-cards" class="map-room-cards"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Điều khiển cảm ứng cho thiết bị di động -->
+  <div id="mobile-controls" class="mobile-controls hidden">
+    <div id="joystick-zone" class="joystick-zone" aria-label="Joystick di chuyển">
+      <div class="joystick-base">
+        <div id="joystick-knob" class="joystick-knob"></div>
+      </div>
+    </div>
+    <div id="mobile-look-zone" class="mobile-look-zone" aria-label="Vùng xoay góc nhìn"></div>
+    <button id="btn-mobile-inspect" class="mobile-inspect-btn hidden">Xem Hiện Vật</button>
+  </div>
+
+  <!-- Chế độ 2D / 2.5D dự phòng -->
+  <section id="fallback-2d" class="fallback-2d hidden" aria-label="Chế độ tham quan 2D/2.5D">
+    <div class="fallback-header">
+      <div>
+        <span class="panel-era">CHẾ ĐỘ DỰ PHÒNG 2D / 2.5D</span>
+        <h2>Bảo Tàng Lịch Sử Việt Nam — Tham Quan Tương Tác</h2>
+      </div>
+      <button id="btn-return-3d" class="btn-museum btn-gold">Quay Lại Không Gian 3D</button>
+    </div>
+    <div id="fallback-content" class="fallback-content"></div>
+  </section>
+
+  <!-- Modal cài đặt chất lượng đồ họa -->
+  <div id="quality-modal" class="quality-modal hidden">
+    <div class="quality-card">
+      <div class="lesson-header">
+        <h3>Cài Đặt Trải Nghiệm &amp; Đồ Họa</h3>
+        <button id="btn-close-quality" class="icon-close">✕</button>
+      </div>
+      <div class="quality-options">
+        <button class="quality-opt" data-quality="high">
+          <strong>Chất Lượng Cao</strong>
+          <small>Đổ bóng chi tiết, độ phân giải cao, ánh sáng đầy đủ</small>
+        </button>
+        <button class="quality-opt active" data-quality="medium">
+          <strong>Cân Bằng (Khuyên Dùng)</strong>
+          <small>Tối ưu mượt mà 60fps trên hầu hết laptop &amp; tablet</small>
+        </button>
+        <button class="quality-opt" data-quality="low">
+          <strong>Tiết Kiệm / Thiết Bị Yếu</strong>
+          <small>Tắt đổ bóng phức tạp, giảm tỉ lệ pixel để chạy nhẹ nhất</small>
+        </button>
+        <button id="btn-quality-2d" class="quality-opt">
+          <strong>Chế Độ 2D / 2.5D Dự Phòng</strong>
+          <small>Tham quan theo sơ đồ tương tác, hiện vật &amp; tư liệu đầy đủ không cần GPU 3D</small>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
